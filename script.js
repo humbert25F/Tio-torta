@@ -1,4 +1,4 @@
-const WHATSAPP = "595981000000"; // cambialo por el numero real, sin + ni espacios
+const WHATSAPP = "595981471222"; 
 
 const cart = {}; // { "Nombre del plato": { price, qty, day } }
 
