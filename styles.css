@@ -284,6 +284,22 @@ textarea {
   cursor: pointer;
 }
 
+.order-item__qty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-item__qty span {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.order-item__qty button:hover {
+  background: var(--color-bg);
+}
+
 .order-total {
   display: flex;
   justify-content: space-between;

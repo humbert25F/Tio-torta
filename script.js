@@ -1,97 +1,84 @@
-const order = [];
-const formatter = new Intl.NumberFormat("es-PY");
+const WHATSAPP = "595981000000"; // cambialo por el numero real, sin + ni espacios
 
-const orderList = document.querySelector("#orderList");
-const orderTotal = document.querySelector("#orderTotal");
-const sendOrderButton = document.querySelector("#sendOrder");
+const cart = {}; // { "Nombre del plato": { price, qty, day } }
 
-function formatPrice(value) {
-  return `Gs. ${formatter.format(value)}`;
-}
+const orderList = document.getElementById("orderList");
+const orderTotal = document.getElementById("orderTotal");
 
-function addDish(day, name, price) {
-  const existingDish = order.find((item) => item.day === day && item.name === name);
+const gs = (n) => "Gs. " + n.toLocaleString("es-PY");
 
-  if (existingDish) {
-    existingDish.quantity += 1;
-  } else {
-    order.push({ day, name, price, quantity: 1 });
-  }
+function render() {
+  const items = Object.entries(cart);
 
-  renderOrder();
-}
-
-function removeDish(day, name) {
-  const dishIndex = order.findIndex((item) => item.day === day && item.name === name);
-
-  if (dishIndex === -1) {
-    return;
-  }
-
-  order[dishIndex].quantity -= 1;
-
-  if (order[dishIndex].quantity === 0) {
-    order.splice(dishIndex, 1);
-  }
-
-  renderOrder();
-}
-
-function renderOrder() {
-  orderList.innerHTML = "";
-
-  if (order.length === 0) {
+  if (items.length === 0) {
     orderList.innerHTML = '<p class="empty-message">Todavia no agregaste platos.</p>';
-  }
-
-  order.forEach((item) => {
-    const orderItem = document.createElement("div");
-    orderItem.className = "order-item";
-    orderItem.innerHTML = `
-      <div>
-        <strong>${item.name}</strong>
-        <small>${item.day}</small>
-        <span>${item.quantity} x ${formatPrice(item.price)}</span>
-      </div>
-      <button type="button" aria-label="Quitar ${item.name}">-</button>
-    `;
-
-    orderItem.querySelector("button").addEventListener("click", () => {
-      removeDish(item.day, item.name);
-    });
-
-    orderList.appendChild(orderItem);
-  });
-
-  const total = order.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  orderTotal.textContent = formatPrice(total);
-}
-
-function confirmOrder() {
-  const name = document.querySelector("#customerName").value.trim();
-
-  if (order.length === 0) {
-    alert("Primero agrega al menos un plato.");
+    orderTotal.textContent = gs(0);
     return;
   }
 
-  if (!name) {
-    alert("Escribi tu nombre para confirmar el pedido.");
-    return;
-  }
+  orderList.innerHTML = items
+    .map(
+      ([name, item]) => `
+      <div class="order-item">
+        <div>
+          <strong>${name}</strong>
+          <small>${item.day} - ${gs(item.price)}</small>
+        </div>
+        <div class="order-item__qty">
+          <button type="button" data-action="minus" data-name="${name}">-</button>
+          <span>${item.qty}</span>
+          <button type="button" data-action="plus" data-name="${name}">+</button>
+        </div>
+      </div>`
+    )
+    .join("");
 
-  alert(`Pedido confirmado para ${name}. Tu carrito tiene ${order.length} tipo(s) de comida.`);
+  const total = items.reduce((sum, [, i]) => sum + i.price * i.qty, 0);
+  orderTotal.textContent = gs(total);
 }
 
+// Agregar platos
 document.querySelectorAll(".dish-card").forEach((card) => {
-  const button = card.querySelector("button");
-  const day = card.dataset.day;
-  const name = card.dataset.name;
-  const price = Number(card.dataset.price);
-
-  button.addEventListener("click", () => {
-    addDish(day, name, price);
+  card.querySelector("button").addEventListener("click", () => {
+    const { name, price, day } = card.dataset;
+    if (!cart[name]) cart[name] = { price: Number(price), qty: 0, day };
+    cart[name].qty++;
+    render();
   });
 });
 
-sendOrderButton.addEventListener("click", confirmOrder);
+// Sumar / restar desde el carrito
+orderList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const name = btn.dataset.name;
+  if (btn.dataset.action === "plus") cart[name].qty++;
+  if (btn.dataset.action === "minus") {
+    cart[name].qty--;
+    if (cart[name].qty <= 0) delete cart[name];
+  }
+  render();
+});
+
+// Confirmar pedido -> WhatsApp
+document.getElementById("sendOrder").addEventListener("click", () => {
+  const items = Object.entries(cart);
+  const name = document.getElementById("customerName").value.trim();
+  const notes = document.getElementById("notes").value.trim();
+
+  if (items.length === 0) return alert("Agrega al menos un plato.");
+  if (!name) return alert("Escribi tu nombre.");
+
+  const lines = items.map(
+    ([n, i]) => `- ${i.qty} x ${n} (${i.day}) = ${gs(i.price * i.qty)}`
+  );
+  const total = items.reduce((s, [, i]) => s + i.price * i.qty, 0);
+
+  const msg =
+    `Hola, soy ${name}. Quiero reservar:\n` +
+    lines.join("\n") +
+    `\nTotal: ${gs(total)}` +
+    (notes ? `\nObservaciones: ${notes}` : "");
+
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
+});
